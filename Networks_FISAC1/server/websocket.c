@@ -224,13 +224,19 @@ int http_serve_file(socket_t socket_fd, const char *request, int request_len) {
         path[plen] = '\0';
     }
 
-    if (strcmp(path, "/") == 0 || strcmp(path, "/index.html") == 0)
-        snprintf(filepath, sizeof(filepath), "../client/index.html");
-    else if (strcmp(path, "/style.css") == 0) {
-        snprintf(filepath, sizeof(filepath), "../client/style.css");
+    const char *primary = NULL;
+    const char *fallback = NULL;
+
+    if (strcmp(path, "/") == 0 || strcmp(path, "/index.html") == 0) {
+        primary = "../client/index.html";
+        fallback = "client/index.html";
+    } else if (strcmp(path, "/style.css") == 0) {
+        primary = "../client/style.css";
+        fallback = "client/style.css";
         content_type = "text/css";
     } else if (strcmp(path, "/app.js") == 0) {
-        snprintf(filepath, sizeof(filepath), "../client/app.js");
+        primary = "../client/app.js";
+        fallback = "client/app.js";
         content_type = "application/javascript";
     } else {
         const char *resp = "HTTP/1.1 404 Not Found\r\nContent-Length: 9\r\n\r\nNot Found";
@@ -238,7 +244,13 @@ int http_serve_file(socket_t socket_fd, const char *request, int request_len) {
         return 0;
     }
 
+    /* Support running server from either repo root or server/ directory. */
+    snprintf(filepath, sizeof(filepath), "%s", primary);
     fp = fopen(filepath, "rb");
+    if (!fp && fallback) {
+        snprintf(filepath, sizeof(filepath), "%s", fallback);
+        fp = fopen(filepath, "rb");
+    }
     if (!fp) {
         const char *resp = "HTTP/1.1 404 Not Found\r\nContent-Length: 9\r\n\r\nNot Found";
         send(socket_fd, resp, (int)strlen(resp), MSG_NOSIGNAL);
